@@ -195,21 +195,24 @@ def draw_cross_debug(frame, detector, paused: bool, turned: bool = False):
         lines = [("SHOULDERS NOT VISIBLE - DETECTION PAUSED", False)]
     elif turned:
         lines = [("TURNED AWAY - DETECTION PAUSED", False)]
-    elif detector.cross_debug is None:
-        lines = [("A WRIST IS NOT VISIBLE", False)]
+    elif not detector.cross_debug:
+        lines = [("NO WRIST VISIBLE", False)]
     else:
-        gap, drop, vr, vl = detector.cross_debug
-        lines = [
-            (f"HANDS GAP {gap:+.2f} (NEED <= {cfg.CROSS_MAX_GAP:.2f})", gap <= cfg.CROSS_MAX_GAP),
-            (
-                f"WRIST DROP {drop:+.2f} (NEED <= {cfg.CROSS_MAX_DROP:.2f})",
-                drop <= cfg.CROSS_MAX_DROP,
-            ),
-            (
-                f"INWARD SPEED R {vr:.1f} L {vl:.1f} (NEED >= {detector.threshold:.1f})",
-                max(vr, vl) >= detector.threshold,
-            ),
-        ]
+        lines = []
+        for arm, (side, drop, speed) in sorted(detector.cross_debug.items(), reverse=True):
+            ok = (
+                side <= cfg.CROSS_LINE
+                and drop <= cfg.CROSS_MAX_DROP
+                and speed >= detector.threshold
+            )
+            lines.append(
+                (
+                    f"{arm.upper()} WRIST  CENTRE {side:+.2f} (<= {cfg.CROSS_LINE:.2f})  "
+                    f"DROP {drop:+.2f} (<= {cfg.CROSS_MAX_DROP:.2f})  "
+                    f"SPEED {speed:.1f} (>= {detector.threshold:.1f})",
+                    ok,
+                )
+            )
     m = round(config.CHIP_MARGIN_PX * s)
     y = round(110 * s)
     for text, ok in lines:
