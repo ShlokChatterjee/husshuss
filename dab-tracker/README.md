@@ -28,8 +28,11 @@ python dab_tracker.py --max-seconds 5   # quit on its own (smoke test)
 First run downloads `hand_landmarker.task` and `pose_landmarker_lite.task` into `models/`, and
 Fredoka Bold (SIL Open Font License) into `assets/fonts/` if it is missing.
 
-Stand 1.5 to 2 m back with your upper body and both arms in view. A fast sideways swipe of one
-arm is a **half dab**; both arms the same way within 0.3 s is a full **DAB** (three pops, louder).
+Stand 1.5 to 2 m back with your upper body and both arms in view. Only the **crossing-hands**
+move counts: swing your arms in fast so your hands meet or cross in front of you (an X) at about
+shoulder height. One arm crossing is a **half dab**; both arms crossing together is a full **DAB**
+(three pops, louder). Swinging out, uncrossing, waving, and one arm swinging across your waist
+don't count. Set `REQUIRE_CROSS = False` in `config.py` to count any fast sideways swipe instead.
 
 | Key | Action |
 | --- | --- |
@@ -54,7 +57,9 @@ Every value that affects feel lives in `config.py`. Tune in this order:
 1. `SPEED_THRESHOLD` (default 5.0 shoulders/s). Use + / - live while swiping, then write the
    value you like into `config.py`. Real swipes in the original recording logged 5.2 to 9.3.
 2. `COOLDOWN_S` if one swipe fires twice.
-3. `MIN_TRAVEL` if short flicks fire. Note: with the ~100 ms speed window, `MIN_TRAVEL = 0.6`
+3. `CROSS_MAX_GAP` (how close the hands must get, 0.2 shoulder-widths) and `CROSS_MAX_DROP`
+   (how low the wrists may be, 0.25 below the shoulders) if real crosses are missed.
+4. `MIN_TRAVEL` if short flicks fire. Note: with the ~100 ms speed window, `MIN_TRAVEL = 0.6`
    means a swipe needs at least about 6 shoulders/s to fire. If swipes just over the threshold
    don't fire, lower `MIN_TRAVEL` to 0.5.
 
