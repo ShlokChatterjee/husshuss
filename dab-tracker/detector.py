@@ -57,6 +57,7 @@ class _Arm:
     state: str = IDLE
     swipe: _Swipe | None = None
     cooldown_until: float = 0.0
+    inward: deque = field(default_factory=deque)  # (t, speed toward the other side)
 
 
 @dataclass
@@ -74,11 +75,15 @@ def format_log(is_dab: bool, direction: str, peak: float, shoulder_m: float) -> 
 class Detector:
     def __init__(self, cfg=config):
         self.cfg = cfg
-        self.threshold = cfg.SPEED_THRESHOLD
+        self.threshold = cfg.CROSS_SPEED_THRESHOLD if cfg.REQUIRE_CROSS else cfg.SPEED_THRESHOLD
+        self.was_crossed = True  # need to see the hands apart before the first cross counts
+        self.cross_cooldown_until = 0.0
+        self.cross_debug: tuple[float, float, float, float] | None = None
         self.arms = {a: _Arm() for a in ARMS}
         self.shoulder_px: float | None = None
         self.meter = 0.0
         self.pending: list[_Record] = []
+        self._cross_logs: list[str] = []
         self.reset_counters()
 
     def reset_counters(self) -> None:
@@ -87,6 +92,8 @@ class Detector:
         self.best = 0.0
 
     def cooling_down(self, t: float) -> bool:
+        if t < self.cross_cooldown_until:
+            return True
         return any(a.state == SWIPING or t < a.cooldown_until for a in self.arms.values())
 
     def update(
@@ -100,7 +107,6 @@ class Detector:
         triggers: list[Trigger] = []
         paused = True
         self.home: dict[str, float] = {}
-        self.cur_wrists = wrists
         if shoulders is not None:
             (x1, y1, v1), (x2, y2, v2) = shoulders
             if v1 >= cfg.MIN_VISIBILITY and v2 >= cfg.MIN_VISIBILITY:
@@ -118,9 +124,10 @@ class Detector:
                     "left": math.copysign(1.0, x2 - x1),
                 }
 
+        min_vis = cfg.CROSS_MIN_VISIBILITY if cfg.REQUIRE_CROSS else cfg.MIN_VISIBILITY
         for name, arm in self.arms.items():
             w = wrists.get(name)
-            if paused or w is None or w[2] < cfg.MIN_VISIBILITY:
+            if paused or w is None or w[2] < min_vis:
                 arm.history.clear()
                 arm.speed = 0.0
                 self._end_swipe_if_due(arm, t, force=arm.state == SWIPING)
@@ -128,6 +135,9 @@ class Detector:
             trig = self._update_arm(name, arm, t, w)
             if trig:
                 triggers.append(trig)
+
+        if cfg.REQUIRE_CROSS and not paused:
+            triggers += self._check_cross(t, wrists)
 
         target = max(a.speed for a in self.arms.values())
         a = cfg.METER_EMA_ALPHA
@@ -161,6 +171,9 @@ class Detector:
         v = dx / dt / S
         arm.speed = abs(v)
 
+        if cfg.REQUIRE_CROSS:  # crossing mode fires from _check_cross, not per arm
+            arm.inward.append((t, max(0.0, -v * self.home[name])))
+            return None
         if arm.state == IDLE:
             if (
                 t >= arm.cooldown_until
@@ -168,8 +181,6 @@ class Detector:
                 and abs(dx) >= cfg.MIN_TRAVEL * S
                 and abs(dy) <= cfg.MAX_VERTICAL_RATIO * abs(dx)
             ):
-                if cfg.REQUIRE_CROSS and not self._crossing(name, old, x, y, dx):
-                    return None
                 direction = "right" if dx > 0 else "left"
                 swipe = _Swipe(name, direction, t, abs(v))
                 arm.state, arm.swipe = SWIPING, swipe
@@ -180,28 +191,60 @@ class Detector:
             self._end_swipe_if_due(arm, t)
         return None
 
-    def _hands_crossed(self, xr: float, yr: float, xl: float, yl: float) -> bool:
-        """Both wrists raised to about shoulder height and meeting or crossed over."""
+    def _cross_state(self, wrists) -> tuple[float, float] | None:
+        """(gap, drop) in shoulder-widths, or None if either wrist isn't usable.
+
+        gap: horizontal distance between the wrists, positive in natural order, negative once
+        they have crossed past each other. drop: how far the lower wrist is below the shoulders.
+        """
+        r, lft = wrists.get("right"), wrists.get("left")
+        vis = self.cfg.CROSS_MIN_VISIBILITY
+        if r is None or lft is None or r[2] < vis or lft[2] < vis:
+            return None
         S = self.shoulder_px
-        gap = self.home["right"] * (xr - xl) / S  # + = natural order, - = crossed
-        raised = max(yr, yl) <= self.shoulder_y + self.cfg.CROSS_MAX_DROP * S
-        return gap <= self.cfg.CROSS_MAX_GAP and raised
+        gap = self.home["right"] * (r[0] - lft[0]) / S
+        drop = (max(r[1], lft[1]) - self.shoulder_y) / S
+        return gap, drop
 
-    def _crossing(self, name: str, old: tuple, x: float, y: float, dx: float) -> bool:
-        """True if this swipe is moving inward and has just brought the hands into a cross."""
-        other_name = "left" if name == "right" else "right"
-        other = self.cur_wrists.get(other_name)
-        if not self.home or other is None or other[2] < self.cfg.MIN_VISIBILITY:
-            return False
-        if dx * self.home[name] >= 0:  # moving out toward its own side
-            return False
-
-        def crossed(px: float, py: float) -> bool:
-            if name == "right":
-                return self._hands_crossed(px, py, other[0], other[1])
-            return self._hands_crossed(other[0], other[1], px, py)
-
-        return crossed(x, y) and not crossed(old[1], old[2])
+    def _check_cross(self, t: float, wrists) -> list[Trigger]:
+        """Fire when the hands come together or cross while an arm was just moving fast inward."""
+        cfg = self.cfg
+        window = cfg.CROSS_SPEED_WINDOW_S
+        peaks = {}
+        for name, arm in self.arms.items():
+            while arm.inward and t - arm.inward[0][0] > window + 1e-9:
+                arm.inward.popleft()
+            peaks[name] = max((v for _, v in arm.inward), default=0.0)
+        state = self._cross_state(wrists)
+        self.cross_debug = None if state is None else (*state, peaks["right"], peaks["left"])
+        if state is None:
+            return []  # can't tell: keep the previous crossed/apart state
+        gap, drop = state
+        crossed = gap <= cfg.CROSS_MAX_GAP and drop <= cfg.CROSS_MAX_DROP
+        was, self.was_crossed = self.was_crossed, crossed
+        if not crossed or was or t < self.cross_cooldown_until:
+            return []
+        fast = sorted((a for a in peaks if peaks[a] >= self.threshold), key=lambda a: -peaks[a])
+        if not fast:
+            return []
+        lead = fast[0]
+        peak = peaks[lead]
+        direction = "left" if self.home[lead] > 0 else "right"  # inward on the mirrored screen
+        is_dab = len(fast) == 2
+        if is_dab:
+            self.dabs += 1
+        else:
+            self.halves += 1
+        self.best = max(self.best, peak)
+        self.cross_cooldown_until = t + cfg.COOLDOWN_S
+        for arm in self.arms.values():
+            arm.inward.clear()
+        self._cross_logs.append(format_log(is_dab, direction, peak, cfg.SHOULDER_WIDTH_M))
+        out = []
+        for i, name in enumerate(fast):
+            w = wrists[name]
+            out.append(Trigger(name, direction, w[0], w[1], merged=i > 0))
+        return out
 
     def _merge_or_count(self, swipe: _Swipe, t: float) -> bool:
         for rec in self.pending:
@@ -236,7 +279,8 @@ class Detector:
             self.best = max(self.best, swipe.peak)
 
     def _ready_logs(self, t: float, flush: bool = False) -> list[str]:
-        out, keep = [], []
+        out, keep = self._cross_logs, []
+        self._cross_logs = []
         for rec in self.pending:
             done = all(s.finalized for s in rec.swipes)
             window_closed = rec.is_dab or t - rec.swipes[0].t_fire >= self.cfg.DAB_MERGE_S

@@ -16,6 +16,7 @@ MIRROR = True
 SWAP_HAND_LABELS = True  # Left/Right tags came out reversed on the test webcam
 SWAP_WRISTS = False  # set True if pops appear near the wrong hand
 CAMERA_READ_FAILURES = 3  # consecutive failed reads before giving up
+RECORD_FPS = 20  # frame rate written by --record
 
 # Models (downloaded to MODEL_DIR on first run)
 MODEL_DIR = ROOT / "models"
@@ -47,12 +48,15 @@ SWIPE_END_RATIO = 0.6
 SWIPE_MAX_MS = 200
 COOLDOWN_S = 0.35
 DAB_MERGE_S = 0.3
-# Crossing-hands mode: only counts a fast inward swipe that brings both hands together or
-# crossed in front of you (an X), with both wrists raised to about shoulder height. Swinging out,
-# uncrossing, and one arm swinging across the waist never fire.
+# Crossing-hands mode: a count fires on the frame your hands come together or cross in front of
+# you (an X), if either arm was moving fast toward the other side in the moment before. Both
+# arms fast = full DAB. Swinging out, uncrossing, and slow crossing never fire.
 REQUIRE_CROSS = True
-CROSS_MAX_GAP = 0.2  # shoulder-widths; wrists this close (or crossed past each other) count
-CROSS_MAX_DROP = 0.25  # shoulder-widths; how far below the shoulder line a wrist may be
+CROSS_SPEED_THRESHOLD = 3.5  # shoulders/s toward the other side (+/- keys adjust it live)
+CROSS_SPEED_WINDOW_S = 0.3  # how recent that fast inward motion must be
+CROSS_MAX_GAP = 0.25  # shoulder-widths between the wrists (negative = crossed) to count
+CROSS_MAX_DROP = 0.8  # shoulder-widths the lower wrist may be below the shoulders (chest level)
+CROSS_MIN_VISIBILITY = 0.2  # crossed wrists hide each other, so accept lower pose confidence
 # Full DAB merge: with crossing on, both arms crossing together (an X) is one DAB even though
 # they move in opposite directions. Set True to only merge same-direction swipes (PRD default).
 DAB_MERGE_SAME_DIRECTION = False
