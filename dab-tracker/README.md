@@ -68,8 +68,9 @@ log assumes 0.33 m shoulders (`SHOULDER_WIDTH_M`) and is only for fun.
   Privacy & Security > Camera, allow your terminal or IDE. Also close other apps using the
   camera, or try another `CAMERA_INDEX`.
 - **Model download fails**: the app prints both URLs and where to save them (`models/`).
-- **Left/Right tags or swipe directions reversed**: some camera drivers already mirror the feed.
-  Set `SWAP_SIDES = True` in `config.py`.
+- **Left/Right tags reversed**: flip `SWAP_HAND_LABELS` in `config.py` (it is `True` by default,
+  because the tags came out reversed on the Windows webcam this was tested on).
+- **Pops appear near the wrong hand**: set `SWAP_WRISTS = True` in `config.py`.
 - **Pops look like a plain font**: the Fredoka download failed; save the URL printed at startup
   as `assets/fonts/Fredoka-Bold.ttf`.
 - **Harmless log lines** you can ignore: `Created TensorFlow Lite XNNPACK delegate for CPU`,
