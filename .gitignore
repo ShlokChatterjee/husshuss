@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dab-tracker/models/
+dab-tracker/assets/sounds/*
+!dab-tracker/assets/sounds/.gitkeep
