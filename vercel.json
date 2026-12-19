@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "builds": [{ "src": "dab-tracker/web/**", "use": "@vercel/static" }],
+  "routes": [
+    { "src": "/", "dest": "/dab-tracker/web/index.html" },
+    { "src": "/(.*)", "dest": "/dab-tracker/web/$1" }
+  ]
+}
