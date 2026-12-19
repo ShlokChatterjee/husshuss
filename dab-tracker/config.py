@@ -13,7 +13,7 @@ CAMERA_INDEX = 0
 FRAME_WIDTH, FRAME_HEIGHT = 1280, 720
 INFERENCE_WIDTH = 640
 MIRROR = True
-SWAP_HAND_LABELS = True  # hand-box Left/Right tags came out reversed on Windows webcam; flip if they look wrong
+SWAP_HAND_LABELS = True  # Left/Right tags came out reversed on the test webcam
 SWAP_WRISTS = False  # set True if pops appear near the wrong hand
 CAMERA_READ_FAILURES = 3  # consecutive failed reads before giving up
 
