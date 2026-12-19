@@ -16,7 +16,7 @@ MIRROR = True
 SWAP_HAND_LABELS = True  # Left/Right tags came out reversed on the test webcam
 SWAP_WRISTS = False  # set True if pops appear near the wrong hand
 CAMERA_READ_FAILURES = 3  # consecutive failed reads before giving up
-RECORD_FPS = 20  # frame rate written by --record
+RECORD_FPS = 30  # frame rate written by --record (frames repeat to keep real time)
 
 # Models (downloaded to MODEL_DIR on first run)
 MODEL_DIR = ROOT / "models"

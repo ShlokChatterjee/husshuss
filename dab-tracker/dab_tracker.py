@@ -47,7 +47,7 @@ def main(argv=None) -> int:
         video_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     else:
         cap = tracking.open_camera(args.camera)
-    writer, frame_index = None, 0
+    writer, frame_index, written, rec_start = None, 0, 0, 0.0
     tracker = tracking.Tracker(models)
     detector = Detector()
     pops = None
@@ -74,7 +74,13 @@ def main(argv=None) -> int:
                     h0, w0 = frame.shape[:2]
                     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
                     writer = cv2.VideoWriter(args.record, fourcc, config.RECORD_FPS, (w0, h0))
-                writer.write(frame)
+                    rec_start = time.monotonic()
+                # Repeat frames to keep the file on the wall clock, whatever the loop's speed,
+                # so --video replays at real speed and measured swipe speeds stay true.
+                due = int((time.monotonic() - rec_start) * config.RECORD_FPS) + 1
+                while written < due:
+                    writer.write(frame)
+                    written += 1
             if config.MIRROR:
                 frame = cv2.flip(frame, 1)
             fh, fw = frame.shape[:2]
