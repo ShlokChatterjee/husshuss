@@ -335,11 +335,32 @@ def test_crossing_low_below_the_waist_does_not_fire():
     assert sim.triggers == []
 
 
-def test_crossing_needs_the_other_hand_visible():
+def test_one_arm_crossing_counts_with_the_other_hand_hidden():
     sim = cross_sim()
     for _ in range(6):
         sim.step(right=(per_frame(-8.0), 0), vis={"left": 0.1})
     sim.hold(20, vis={"left": 0.1})
+    assert len(sim.triggers) == 1
+
+
+def test_alternating_arms_each_count():
+    # The recorded routine: right wrist sweeps across, back out, then the left one, and so on.
+    sim = cross_sim(right_x=760.0, left_x=520.0, y=300.0)
+    for _ in range(3):
+        swipe(sim, "right", -6.0, 6)
+        swipe(sim, "right", 6.0, 6)
+        sim.hold(3)
+        swipe(sim, "left", 6.0, 6)
+        swipe(sim, "left", -6.0, 6)
+        sim.hold(3)
+    assert [t.arm for t in sim.triggers] == ["right", "left"] * 3
+    assert sim.det.halves == 6
+
+
+def test_wrist_stopping_short_of_the_centre_line_does_not_count():
+    sim = cross_sim(right_x=800.0)
+    swipe(sim, "right", -6.0, 3)  # ends at x=680: 0.2 shoulder-widths short of the centre
+    sim.hold(20)
     assert sim.triggers == []
 
 

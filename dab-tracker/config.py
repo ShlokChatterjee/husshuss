@@ -48,20 +48,20 @@ SWIPE_END_RATIO = 0.6
 SWIPE_MAX_MS = 200
 COOLDOWN_S = 0.35
 DAB_MERGE_S = 0.3
-# Crossing-hands mode: a count fires on the frame your hands come together or cross in front of
-# you (an X), if either arm was moving fast toward the other side in the moment before. Both
-# arms fast = full DAB. Swinging out, uncrossing, and slow crossing never fire.
+# Crossing mode (Huss Huss): a count fires when one wrist sweeps fast from its own side across to
+# the centre line of your body, at chest-to-face height. Each arm counts on its own; both arms
+# within DAB_MERGE_S make a full DAB. Swinging out, slow moves and low swings don't count.
 REQUIRE_CROSS = True
-CROSS_SPEED_THRESHOLD = 3.5  # shoulders/s toward the other side (+/- keys adjust it live)
+CROSS_SPEED_THRESHOLD = 2.5  # shoulders/s toward the other side (+/- keys adjust it live)
 CROSS_SPEED_WINDOW_S = 0.3  # how recent that fast inward motion must be
-CROSS_MAX_GAP = 0.25  # shoulder-widths between the wrists (negative = crossed) to count
-CROSS_MAX_DROP = 0.8  # shoulder-widths the lower wrist may be below the shoulders (chest level)
-CROSS_MIN_VISIBILITY = 0.2
-CROSS_RELEASE_GAP = 0.5  # hands must separate this far (shoulder-widths) before the next cross
+CROSS_LINE = 0.15  # shoulder-widths from the centre line (toward the wrist's own side) to count
+CROSS_RELEASE = 0.35  # the wrist must get back out this far before that arm can count again
+CROSS_MAX_DROP = 0.8  # shoulder-widths the wrist may be below the shoulders (chest level)
+CROSS_MIN_VISIBILITY = 0.2  # crossed wrists hide each other, so accept lower pose confidence
 # Turns (the dance turns its back to the camera): skip detection while the shoulders look
 # narrower than this share of their widest width over the last TURN_REF_S seconds.
 TURN_WIDTH_RATIO = 0.65
-TURN_REF_S = 2.0  # crossed wrists hide each other, so accept lower pose confidence
+TURN_REF_S = 2.0
 # Full DAB merge: with crossing on, both arms crossing together (an X) is one DAB even though
 # they move in opposite directions. Set True to only merge same-direction swipes (PRD default).
 DAB_MERGE_SAME_DIRECTION = False
