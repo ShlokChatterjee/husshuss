@@ -1,0 +1,55 @@
+[hidden] { display: none !important; }
+@font-face {
+  font-family: "Fredoka";
+  src: url("fonts/Fredoka-Bold.ttf") format("truetype");
+  font-weight: 300 700;
+  font-display: block;
+}
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  color: #e8e8e8;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+#canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; }
+#safe {
+  position: fixed; inset: 0; pointer-events: none; visibility: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#start {
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  text-align: center; background: radial-gradient(circle at 50% 30%, #1d2b3a, #05070a);
+}
+#start h1 { font-family: "Fredoka", system-ui, sans-serif; font-size: 44px; margin: 0; color: #34e3a4; }
+#start p { max-width: 420px; margin: 0; line-height: 1.4; }
+#start .small { font-size: 13px; opacity: 0.6; }
+#message { color: #f5be3d; min-height: 1.4em; white-space: pre-line; }
+#startBtn {
+  font: 700 22px "Fredoka", system-ui, sans-serif; padding: 14px 48px; border-radius: 999px; border: 0;
+  background: #34e3a4; color: #06140e; cursor: pointer;
+}
+#startBtn:disabled { opacity: 0.6; }
+#toolbar {
+  position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: center;
+  align-items: center; gap: 6px; padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.65));
+}
+#toolbar button, #toolbar .btn {
+  min-width: 44px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.6); color: #e8e8e8; font: 600 14px system-ui, sans-serif; display: inline-flex;
+  align-items: center; justify-content: center; cursor: pointer;
+}
+#toolbar button[aria-pressed="true"] { border-color: #f5be3d; color: #f5be3d; }
+#thresh { min-width: 32px; text-align: center; font-weight: 700; color: #f5be3d; }
+#toast {
+  position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%);
+  max-width: 90vw; padding: 8px 14px; border-radius: 10px; background: rgba(0, 0, 0, 0.75); font-size: 14px; text-align: center;
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Dab Tracking</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="canvas"></canvas>
+    <div id="safe" aria-hidden="true"></div>
+
+    <section id="start" role="dialog" aria-labelledby="title">
+      <h1 id="title">Dab Tracking</h1>
+      <p>Sweep an arm fast across your chest on each "huss". Prop the phone up so your upper body and both arms are in view.</p>
+      <button id="startBtn" type="button">Start</button>
+      <p id="message" role="alert"></p>
+      <p class="small">Runs on this device. Nothing is uploaded.</p>
+    </section>
+
+    <nav id="toolbar" hidden>
+      <button type="button" id="resetBtn" title="Reset (R)">Reset</button>
+      <button type="button" id="muteBtn" title="Mute (M)">Mute</button>
+      <button type="button" id="minusBtn" title="Lower threshold (-)">−</button>
+      <span id="thresh">2.5</span>
+      <button type="button" id="plusBtn" title="Raise threshold (+)">+</button>
+      <button type="button" id="debugBtn" title="Debug (D)">Debug</button>
+      <button type="button" id="camBtn" title="Switch camera (C)">Flip</button>
+      <label class="btn" title="Choose a sound file">Sound<input id="soundInput" type="file" accept="audio/*" hidden /></label>
+    </nav>
+    <div id="toast" role="status" hidden></div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
