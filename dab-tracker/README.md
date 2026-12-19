@@ -102,3 +102,25 @@ python tools/render_preview.py   # redraws docs/preview.png without a camera
 
 `detector.py` is pure logic (no OpenCV or MediaPipe) so it is unit-tested with synthetic wrist
 tracks. Build order and the acceptance checklist are in `docs/`.
+
+## Mobile / browser version
+
+`web/` is a static browser port (no build step) that runs on phones: MediaPipe Tasks for Web
+(hand + pose lite, GPU with CPU fallback), the same Huss Huss cross detection and tunables
+(`web/config.js` mirrors `config.py`), canvas HUD and pops, and Web Audio sound. Nothing is
+uploaded; models load from Google's CDN on first start.
+
+```bash
+cd dab-tracker/web
+python -m http.server 8000      # then open http://localhost:8000 and tap Start
+node --test tests/detector.test.mjs
+```
+
+- **Phones need HTTPS** for the camera. Use GitHub Pages (`.github/workflows/pages.yml` deploys
+  `dab-tracker/web` on every push to `main`; enable Pages > Source: GitHub Actions once), or a
+  tunnel such as `cloudflared tunnel --url http://localhost:8000`.
+- **Supported:** iOS Safari 16+, Android Chrome; desktop Chrome, Edge, Firefox, Safari.
+- **Controls:** Reset, Mute, threshold − / +, Debug, Flip (front/back camera), Sound (pick a
+  clip). Keys still work on desktop: R, M, + / −, D, C.
+- **Sound:** put a clip at `web/sounds/huss.mp3` (git-ignored, so it isn't published unless you
+  commit it), or tap Sound to pick one; otherwise a synthesized whoosh plays.
