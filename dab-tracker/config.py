@@ -1,4 +1,7 @@
-"""Every tunable value for Dab Tracker. Tune SPEED_THRESHOLD first, then COOLDOWN_S and MIN_TRAVEL."""
+"""Every tunable value for Dab Tracker.
+
+Tune SPEED_THRESHOLD first, then COOLDOWN_S and MIN_TRAVEL.
+"""
 
 from pathlib import Path
 
@@ -56,6 +59,7 @@ HAND_BOX_MIN_PX = 80
 TEAL = "#34E3A4"
 LAVENDER = "#B79CFF"
 AMBER = "#F5BE3D"
+METER_GREEN = "#00C850"  # speed bar below threshold (spec: "green")
 CHIP_TEXT = "#E8E8E8"
 LEFT_HAND_COLOR = TEAL
 RIGHT_HAND_COLOR = LAVENDER
@@ -77,6 +81,7 @@ BOX_LINE_ALPHA = 0.4
 BOX_BRACKET_PX = 18
 BOX_BRACKET_THICKNESS = 3
 TAG_FONT_SCALE = 0.45
+TAG_ALPHA = 0.7
 
 # Pops
 POP_WORD = "HUSS"
