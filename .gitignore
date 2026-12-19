@@ -6,3 +6,4 @@ __pycache__/
 dab-tracker/models/
 dab-tracker/assets/sounds/*
 !dab-tracker/assets/sounds/.gitkeep
+dab-tracker/audio/

@@ -107,12 +107,16 @@ class AudioBank:
     def load(self, folder: Path | None = None) -> int:
         if not self.enabled:
             return 0
-        folder = Path(folder or self.cfg.SOUND_DIR)
-        files = (
-            sorted(p for p in folder.glob("*") if p.suffix.lower() in self.cfg.SOUND_EXTENSIONS)
-            if folder.is_dir()
-            else []
-        )
+        sound_file = getattr(self.cfg, "SOUND_FILE", None)
+        if folder is None and sound_file and Path(sound_file).is_file():
+            folder, files = Path(sound_file).parent, [Path(sound_file)]
+        else:
+            folder = Path(folder or self.cfg.SOUND_DIR)
+            files = (
+                sorted(p for p in folder.glob("*") if p.suffix.lower() in self.cfg.SOUND_EXTENSIONS)
+                if folder.is_dir()
+                else []
+            )
         source = None
         try:
             if len(files) > 1:

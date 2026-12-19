@@ -41,7 +41,7 @@ arm is a **half dab**; both arms the same way within 0.3 s is a full **DAB** (th
 
 ## Sound
 
-No audio ships with the app. Drop clips you have the rights to into `assets/sounds/`:
+No audio ships with the app. By default it plays `audio/huss.mp3` (git-ignored; set `SOUND_FILE` in `config.py` to change it). If that file is missing, drop clips you have the rights to into `assets/sounds/`:
 
 - several files (.wav, .ogg, .mp3): each file is one clip;
 - exactly one file: it is split on silence into clips (gaps of 120 ms or more);
