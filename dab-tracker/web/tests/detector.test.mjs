@@ -134,3 +134,14 @@ test("low shoulder visibility pauses detection", () => {
   for (let i = 0; i < 6; i++) assert.ok(sim.step({ right: [pf(-8), 0], shoulders: low }).paused);
   assert.equal(sim.triggers.length, 0);
 });
+
+test("audio: silence splitting finds three tones", async () => {
+  const { splitOnSilence } = await import("../audio.js");
+  const rate = 44100;
+  const parts = [];
+  const tone = (ms) => Float32Array.from({ length: (rate * ms) / 1000 }, (_, i) => 0.5 * Math.abs(Math.sin((2 * Math.PI * 440 * i) / rate)));
+  const gap = (ms) => new Float32Array((rate * ms) / 1000);
+  for (const p of [gap(100), tone(300), gap(200), tone(250), gap(150), tone(400), gap(300)]) parts.push(...p);
+  const ranges = splitOnSilence(Float32Array.from(parts), rate);
+  assert.equal(ranges.length, 3);
+});
