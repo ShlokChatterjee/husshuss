@@ -65,6 +65,7 @@ class FrameResult:
     triggers: list[Trigger]
     logs: list[str]
     paused: bool  # shoulders not visible: show the STEP BACK banner
+    turned: bool = False  # body turned sideways or away: detection skipped, no banner
 
 
 def format_log(is_dab: bool, direction: str, peak: float, shoulder_m: float) -> str:
@@ -76,7 +77,8 @@ class Detector:
     def __init__(self, cfg=config):
         self.cfg = cfg
         self.threshold = cfg.CROSS_SPEED_THRESHOLD if cfg.REQUIRE_CROSS else cfg.SPEED_THRESHOLD
-        self.was_crossed = True  # need to see the hands apart before the first cross counts
+        self.armed = False  # hands must be seen clearly apart before the next cross counts
+        self.width_hist: deque = deque()  # (t, raw shoulder width) for turn detection
         self.cross_cooldown_until = 0.0
         self.cross_debug: tuple[float, float, float, float] | None = None
         self.arms = {a: _Arm() for a in ARMS}
@@ -105,14 +107,23 @@ class Detector:
         """Process one frame. `t` in seconds (monotonic), positions in pixels."""
         cfg = self.cfg
         triggers: list[Trigger] = []
-        paused = True
+        paused, turned = True, False
         self.home: dict[str, float] = {}
         if shoulders is not None:
             (x1, y1, v1), (x2, y2, v2) = shoulders
             if v1 >= cfg.MIN_VISIBILITY and v2 >= cfg.MIN_VISIBILITY:
                 width = math.hypot(x2 - x1, y2 - y1)
+                # Turning sideways or away (the dance's turns) shrinks the shoulders on screen,
+                # which inflates speeds and makes the wrists overlap like a cross. Compare with
+                # the widest recent width and skip detection while turned.
+                self.width_hist.append((t, width))
+                while t - self.width_hist[0][0] > cfg.TURN_REF_S:
+                    self.width_hist.popleft()
+                turned = width < cfg.TURN_WIDTH_RATIO * max(w for _, w in self.width_hist)
                 if self.shoulder_px is None:
                     self.shoulder_px = width
+                elif turned:
+                    pass  # keep the facing-forward width for normalising speeds
                 else:
                     a = cfg.SHOULDER_EMA_ALPHA
                     self.shoulder_px = a * width + (1 - a) * self.shoulder_px
@@ -127,7 +138,7 @@ class Detector:
         min_vis = cfg.CROSS_MIN_VISIBILITY if cfg.REQUIRE_CROSS else cfg.MIN_VISIBILITY
         for name, arm in self.arms.items():
             w = wrists.get(name)
-            if paused or w is None or w[2] < min_vis:
+            if paused or turned or w is None or w[2] < min_vis:
                 arm.history.clear()
                 arm.speed = 0.0
                 self._end_swipe_if_due(arm, t, force=arm.state == SWIPING)
@@ -136,7 +147,9 @@ class Detector:
             if trig:
                 triggers.append(trig)
 
-        if cfg.REQUIRE_CROSS and not paused:
+        if turned:
+            self.armed = False  # coming back to the front with hands together isn't a cross
+        elif cfg.REQUIRE_CROSS and not paused:
             triggers += self._check_cross(t, wrists)
 
         target = max(a.speed for a in self.arms.values())
@@ -144,7 +157,7 @@ class Detector:
         self.meter = a * target + (1 - a) * self.meter
         if target == 0.0 and self.meter < 0.05:
             self.meter = 0.0
-        return FrameResult(triggers, self._ready_logs(t), paused)
+        return FrameResult(triggers, self._ready_logs(t), paused, turned)
 
     def _update_arm(self, name: str, arm: _Arm, t: float, w: Point) -> Trigger | None:
         cfg = self.cfg
@@ -221,8 +234,12 @@ class Detector:
             return []  # can't tell: keep the previous crossed/apart state
         gap, drop = state
         crossed = gap <= cfg.CROSS_MAX_GAP and drop <= cfg.CROSS_MAX_DROP
-        was, self.was_crossed = self.was_crossed, crossed
-        if not crossed or was or t < self.cross_cooldown_until:
+        if gap >= cfg.CROSS_RELEASE_GAP:
+            self.armed = True  # hands clearly apart: the next cross can count
+        if not crossed:
+            return []
+        armed, self.armed = self.armed, False  # one count per cross, however long it's held
+        if not armed or t < self.cross_cooldown_until:
             return []
         fast = sorted((a for a in peaks if peaks[a] >= self.threshold), key=lambda a: -peaks[a])
         if not fast:

@@ -108,7 +108,7 @@ def main(argv=None) -> int:
             if debug:
                 trails = [(trail_colors[a], detector.wrist_trail(a)) for a in ("left", "right")]
                 draw_debug(frame, res.pose_points, trails)
-                draw_cross_debug(frame, detector, result.paused)
+                draw_cross_debug(frame, detector, result.paused, result.turned)
             dt = now - last
             last = now
             if dt > 0:

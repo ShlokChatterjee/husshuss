@@ -385,3 +385,67 @@ def test_dab_spawns_a_trigger_per_arm_with_the_second_merged():
     for _ in range(6):
         sim.step(right=(per_frame(-8.0), 0), left=(per_frame(8.0), 0))
     assert [t.merged for t in sim.triggers] == [False, True]
+
+
+# Huss Huss dance phases (crossing mode). Shoulders at y=300, 200 px wide, centre x=640.
+
+
+def test_turning_sideways_does_not_fake_a_cross():
+    # Hands stay put beside the shoulders, but as the body turns side-on (prayer turn) the
+    # shoulders and wrists all slide toward the centre on screen until the wrists overlap.
+    sim = cross_sim(right_x=800.0, left_x=480.0)
+    for half in (90, 78, 66, 54, 42, 30, 18, 10, 10, 10):
+        sim.pos = {"right": [640 + 1.6 * half, 280.0], "left": [640 - 1.6 * half, 280.0]}
+        shoulders = ((640.0 + half, 300.0, 1.0), (640.0 - half, 300.0, 1.0))
+        sim.det.update(sim.t + DT, shoulders, {a: (*sim.pos[a], 1.0) for a in sim.pos})
+        sim.t += DT
+    assert sim.det.halves == 0 and sim.det.dabs == 0
+    assert sim.det.best == 0.0
+
+
+def test_turning_back_with_hands_still_together_does_not_fire():
+    sim = cross_sim()
+    narrow = ((670.0, 300.0, 1.0), (610.0, 300.0, 1.0))
+    sim.pos = {"right": [630.0, 280.0], "left": [650.0, 280.0]}
+    sim.hold(10, shoulders=narrow)
+    sim.hold(10)  # facing front again, palms still together near the face
+    assert sim.triggers == []
+
+
+def test_holding_a_cross_with_jitter_counts_once():
+    sim = cross_sim()
+    swipe(sim, "right", -8.0, 6)
+    for i in range(30):  # 1 s of pose jitter around the gap threshold while crossed
+        sim.step(right=(per_frame(9.0 if i % 2 else -9.0), 0))
+    assert len(sim.triggers) == 1
+
+
+def test_tuck_bounce_with_hands_near_chest_does_not_fire():
+    # Hands held close to the body, bouncing up and down; no fast inward motion.
+    sim = cross_sim(right_x=700.0, left_x=580.0, y=380.0)
+    for i in range(60):
+        dy = per_frame(4.0) * (1 if (i // 4) % 2 else -1)
+        sim.step(right=(0, dy), left=(0, dy))
+    assert sim.triggers == []
+
+
+def test_high_hand_low_hand_swaps_do_not_fire():
+    sim = cross_sim(right_x=760.0, left_x=520.0, y=300.0)
+    for i in range(48):  # each wrist swaps between face height and hip height
+        dy = per_frame(12.0) * (1 if (i // 6) % 2 else -1)
+        sim.step(right=(0, dy), left=(0, -dy))
+    assert sim.triggers == []
+
+
+def test_open_and_drop_to_hips_does_not_fire():
+    sim = cross_sim(right_x=900.0, left_x=380.0, y=520.0)  # arms out wide, low
+    for _ in range(6):  # swing back in fast toward the hips
+        sim.step(right=(per_frame(-6.0), per_frame(2.0)), left=(per_frame(6.0), per_frame(2.0)))
+    assert sim.triggers == []
+
+
+def test_fast_prayer_hands_at_the_face_count():
+    sim = cross_sim(right_x=820.0, left_x=460.0, y=220.0)
+    for _ in range(5):
+        sim.step(right=(per_frame(-7.0), 0), left=(per_frame(7.0), 0))
+    assert sim.det.dabs == 1

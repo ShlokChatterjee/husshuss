@@ -56,7 +56,12 @@ CROSS_SPEED_THRESHOLD = 3.5  # shoulders/s toward the other side (+/- keys adjus
 CROSS_SPEED_WINDOW_S = 0.3  # how recent that fast inward motion must be
 CROSS_MAX_GAP = 0.25  # shoulder-widths between the wrists (negative = crossed) to count
 CROSS_MAX_DROP = 0.8  # shoulder-widths the lower wrist may be below the shoulders (chest level)
-CROSS_MIN_VISIBILITY = 0.2  # crossed wrists hide each other, so accept lower pose confidence
+CROSS_MIN_VISIBILITY = 0.2
+CROSS_RELEASE_GAP = 0.5  # hands must separate this far (shoulder-widths) before the next cross
+# Turns (the dance turns its back to the camera): skip detection while the shoulders look
+# narrower than this share of their widest width over the last TURN_REF_S seconds.
+TURN_WIDTH_RATIO = 0.65
+TURN_REF_S = 2.0  # crossed wrists hide each other, so accept lower pose confidence
 # Full DAB merge: with crossing on, both arms crossing together (an X) is one DAB even though
 # they move in opposite directions. Set True to only merge same-direction swipes (PRD default).
 DAB_MERGE_SAME_DIRECTION = False
