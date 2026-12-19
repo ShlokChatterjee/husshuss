@@ -23,16 +23,19 @@ pip install -r requirements.txt
 python dab_tracker.py              # Q or Esc quits
 python dab_tracker.py --camera 1   # another webcam
 python dab_tracker.py --max-seconds 5   # quit on its own (smoke test)
+python dab_tracker.py --record me.mp4   # also save the raw camera feed
+python dab_tracker.py --video me.mp4    # replay a recording instead of the camera
 ```
 
 First run downloads `hand_landmarker.task` and `pose_landmarker_lite.task` into `models/`, and
 Fredoka Bold (SIL Open Font License) into `assets/fonts/` if it is missing.
 
 Stand 1.5 to 2 m back with your upper body and both arms in view. Only the **crossing-hands**
-move counts: swing your arms in fast so your hands meet or cross in front of you (an X) at about
-shoulder height. One arm crossing is a **half dab**; both arms crossing together is a full **DAB**
-(three pops, louder). Swinging out, uncrossing, waving, and one arm swinging across your waist
-don't count. Set `REQUIRE_CROSS = False` in `config.py` to count any fast sideways swipe instead.
+move counts: swing your arms in fast so your hands meet or cross in front of you (an X), anywhere
+from face to chest height. A count fires the moment the hands cross, if an arm was moving fast
+inward just before. One fast arm is a **half dab**; both arms fast is a full **DAB** (three pops,
+louder). Swinging out, uncrossing, slow crossing and crossing down at your waist don't count. Set
+`REQUIRE_CROSS = False` in `config.py` to count any fast sideways swipe instead.
 
 | Key | Action |
 | --- | --- |
@@ -40,7 +43,7 @@ don't count. Set `REQUIRE_CROSS = False` in `config.py` to count any fast sidewa
 | R | Reset counters |
 | M | Mute / unmute (status chip shows MUTED) |
 | + / - | Raise / lower the speed threshold by 0.5 (printed) |
-| D | Debug overlay: pose landmarks and wrist trails |
+| D | Debug overlay: pose landmarks, wrist trails, and a live crossing readout (amber = the check that is failing) |
 
 ## Sound
 
@@ -57,8 +60,9 @@ Every value that affects feel lives in `config.py`. Tune in this order:
 1. `SPEED_THRESHOLD` (default 5.0 shoulders/s). Use + / - live while swiping, then write the
    value you like into `config.py`. Real swipes in the original recording logged 5.2 to 9.3.
 2. `COOLDOWN_S` if one swipe fires twice.
-3. `CROSS_MAX_GAP` (how close the hands must get, 0.2 shoulder-widths) and `CROSS_MAX_DROP`
-   (how low the wrists may be, 0.25 below the shoulders) if real crosses are missed.
+3. Crossing mode: press D and watch the readout while you cross. Whichever line stays amber is
+   the one to loosen: `CROSS_SPEED_THRESHOLD` (3.5, or use + / -), `CROSS_MAX_GAP` (0.25) or
+   `CROSS_MAX_DROP` (0.8).
 4. `MIN_TRAVEL` if short flicks fire. Note: with the ~100 ms speed window, `MIN_TRAVEL = 0.6`
    means a swipe needs at least about 6 shoulders/s to fire. If swipes just over the threshold
    don't fire, lower `MIN_TRAVEL` to 0.5.
