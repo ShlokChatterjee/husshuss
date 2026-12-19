@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -153,6 +154,8 @@ class Tracker:
             )
         )
         self._last_ts = -1
+        # The two models run side by side: the frame costs the slower one, not the sum.
+        self._pool = ThreadPoolExecutor(max_workers=1)
 
     def process(self, frame_bgr, t_ms: int) -> TrackResult:
         h, w = frame_bgr.shape[:2]
@@ -162,8 +165,9 @@ class Tracker:
         image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
         ts = max(t_ms, self._last_ts + 1)  # timestamps must strictly increase
         self._last_ts = ts
-        hand_res = self.hands.detect_for_video(image, ts)
+        hand_job = self._pool.submit(self.hands.detect_for_video, image, ts)
         pose_res = self.pose.detect_for_video(image, ts)
+        hand_res = hand_job.result()
 
         hands = []
         for i, lms in enumerate(hand_res.hand_landmarks):
@@ -187,5 +191,6 @@ class Tracker:
         return TrackResult(hands, shoulders, wrists, points)
 
     def close(self) -> None:
+        self._pool.shutdown(wait=True)
         self.hands.close()
         self.pose.close()
