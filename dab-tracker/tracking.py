@@ -177,10 +177,12 @@ class Tracker:
             lms = pose_res.pose_landmarks[0]
             points = [(p.x * w, p.y * h, p.visibility or 0.0) for p in lms]
             a, b = config.SHOULDER_INDICES
-            shoulders = (points[a], points[b])
             index = dict(config.WRIST_INDEX)
             if config.SWAP_WRISTS:
                 index = {"right": index["left"], "left": index["right"]}
+                a, b = b, a
+            # Ordered (right arm's shoulder, left arm's shoulder) to match the wrists.
+            shoulders = (points[a], points[b])
             wrists = {arm: points[i] for arm, i in index.items()}
         return TrackResult(hands, shoulders, wrists, points)
 

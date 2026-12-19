@@ -47,6 +47,15 @@ SWIPE_END_RATIO = 0.6
 SWIPE_MAX_MS = 200
 COOLDOWN_S = 0.35
 DAB_MERGE_S = 0.3
+# Crossing-hands mode: only counts a fast inward swipe that brings both hands together or
+# crossed in front of you (an X), with both wrists raised to about shoulder height. Swinging out,
+# uncrossing, and one arm swinging across the waist never fire.
+REQUIRE_CROSS = True
+CROSS_MAX_GAP = 0.2  # shoulder-widths; wrists this close (or crossed past each other) count
+CROSS_MAX_DROP = 0.25  # shoulder-widths; how far below the shoulder line a wrist may be
+# Full DAB merge: with crossing on, both arms crossing together (an X) is one DAB even though
+# they move in opposite directions. Set True to only merge same-direction swipes (PRD default).
+DAB_MERGE_SAME_DIRECTION = False
 METER_MAX = 10.0
 METER_EMA_ALPHA = 0.5
 SHOULDER_WIDTH_M = 0.33

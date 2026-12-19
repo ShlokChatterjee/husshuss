@@ -99,6 +99,8 @@ class Detector:
         cfg = self.cfg
         triggers: list[Trigger] = []
         paused = True
+        self.home: dict[str, float] = {}
+        self.cur_wrists = wrists
         if shoulders is not None:
             (x1, y1, v1), (x2, y2, v2) = shoulders
             if v1 >= cfg.MIN_VISIBILITY and v2 >= cfg.MIN_VISIBILITY:
@@ -109,6 +111,12 @@ class Detector:
                     a = cfg.SHOULDER_EMA_ALPHA
                     self.shoulder_px = a * width + (1 - a) * self.shoulder_px
                 paused = self.shoulder_px <= 1.0
+                # Which side of the body midline each arm belongs to (+1 or -1 in x).
+                self.shoulder_y = (y1 + y2) / 2
+                self.home = {
+                    "right": math.copysign(1.0, x1 - x2),
+                    "left": math.copysign(1.0, x2 - x1),
+                }
 
         for name, arm in self.arms.items():
             w = wrists.get(name)
@@ -160,6 +168,8 @@ class Detector:
                 and abs(dx) >= cfg.MIN_TRAVEL * S
                 and abs(dy) <= cfg.MAX_VERTICAL_RATIO * abs(dx)
             ):
+                if cfg.REQUIRE_CROSS and not self._crossing(name, old, x, y, dx):
+                    return None
                 direction = "right" if dx > 0 else "left"
                 swipe = _Swipe(name, direction, t, abs(v))
                 arm.state, arm.swipe = SWIPING, swipe
@@ -170,13 +180,36 @@ class Detector:
             self._end_swipe_if_due(arm, t)
         return None
 
+    def _hands_crossed(self, xr: float, yr: float, xl: float, yl: float) -> bool:
+        """Both wrists raised to about shoulder height and meeting or crossed over."""
+        S = self.shoulder_px
+        gap = self.home["right"] * (xr - xl) / S  # + = natural order, - = crossed
+        raised = max(yr, yl) <= self.shoulder_y + self.cfg.CROSS_MAX_DROP * S
+        return gap <= self.cfg.CROSS_MAX_GAP and raised
+
+    def _crossing(self, name: str, old: tuple, x: float, y: float, dx: float) -> bool:
+        """True if this swipe is moving inward and has just brought the hands into a cross."""
+        other_name = "left" if name == "right" else "right"
+        other = self.cur_wrists.get(other_name)
+        if not self.home or other is None or other[2] < self.cfg.MIN_VISIBILITY:
+            return False
+        if dx * self.home[name] >= 0:  # moving out toward its own side
+            return False
+
+        def crossed(px: float, py: float) -> bool:
+            if name == "right":
+                return self._hands_crossed(px, py, other[0], other[1])
+            return self._hands_crossed(other[0], other[1], px, py)
+
+        return crossed(x, y) and not crossed(old[1], old[2])
+
     def _merge_or_count(self, swipe: _Swipe, t: float) -> bool:
         for rec in self.pending:
             first = rec.swipes[0]
             if (
                 not rec.is_dab
                 and first.arm != swipe.arm
-                and first.direction == swipe.direction
+                and (first.direction == swipe.direction or not self.cfg.DAB_MERGE_SAME_DIRECTION)
                 and t - first.t_fire <= self.cfg.DAB_MERGE_S + 1e-9
             ):
                 rec.swipes.append(swipe)

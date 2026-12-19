@@ -1,19 +1,32 @@
 """Synthetic wrist tracks at 30 FPS with a 200 px shoulder width."""
 
 import sys
+import types
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import config  # noqa: E402
 import detector as detector_module  # noqa: E402
 from detector import Detector, format_log  # noqa: E402
 
 FPS = 30
 DT = 1 / FPS
 S = 200.0
-SHOULDERS = ((540.0, 300.0, 1.0), (740.0, 300.0, 1.0))
+# (right arm's shoulder, left arm's shoulder); mirrored, the user's right is screen-right.
+SHOULDERS = ((740.0, 300.0, 1.0), (540.0, 300.0, 1.0))
+MID_X = 640.0
+
+
+def make_cfg(**overrides):
+    return types.SimpleNamespace(**{**vars(config), **overrides})
+
+
+# Generic swipe rules (PRD D1-D4) are tested with crossing off; crossing has its own tests.
+CLASSIC = make_cfg(REQUIRE_CROSS=False, DAB_MERGE_SAME_DIRECTION=True)
+CROSS = make_cfg(REQUIRE_CROSS=True, DAB_MERGE_SAME_DIRECTION=False)
 
 
 def per_frame(speed_sps):
@@ -22,8 +35,8 @@ def per_frame(speed_sps):
 
 
 class Sim:
-    def __init__(self):
-        self.det = Detector()
+    def __init__(self, cfg=CLASSIC):
+        self.det = Detector(cfg)
         self.t = 0.0
         self.pos = {"right": [800.0, 400.0], "left": [480.0, 400.0]}
         self.triggers, self.logs, self.speed_at_trigger = [], [], []
@@ -181,7 +194,7 @@ def test_arms_more_than_merge_window_apart_stay_halves():
 
 def test_low_shoulder_visibility_pauses_detection():
     sim = Sim()
-    low = ((540.0, 300.0, 0.3), (740.0, 300.0, 1.0))
+    low = ((740.0, 300.0, 0.3), (540.0, 300.0, 1.0))
     sim.hold(10, shoulders=low)
     for _ in range(6):
         res = sim.step(right=(per_frame(8.0), 0), shoulders=low)
@@ -244,3 +257,85 @@ def test_log_format():
         "HALF DAB! right swipe / 5.2 shoulders/s / ~1.7 m/s"
     )
     assert format_log(True, "left", 9.25, 0.33).startswith("DAB! left swipe / 9.2 shoulders/s")
+
+
+# Crossing-hands mode (shoulder line at y=300; raised wrists at y=280)
+
+
+def cross_sim(right_x=820.0, left_x=560.0, y=280.0):
+    sim = Sim(CROSS)
+    sim.pos = {"right": [right_x, y], "left": [left_x, y]}
+    sim.hold(10)
+    return sim
+
+
+def test_default_config_requires_crossing():
+    assert config.REQUIRE_CROSS is True
+
+
+def test_swipe_into_crossed_hands_fires():
+    sim = cross_sim()
+    swipe(sim, "right", -8.0, 6)  # right wrist sweeps inward past the raised left hand
+    sim.hold(20)
+    assert [(t.arm, t.direction) for t in sim.triggers] == [("right", "left")]
+    assert sim.pos["right"][0] < sim.pos["left"][0]
+    assert sim.logs[0].startswith("HALF DAB! left swipe")
+
+
+def test_left_arm_swipe_into_cross_fires():
+    sim = cross_sim(right_x=720.0, left_x=460.0)
+    swipe(sim, "left", 8.0, 6)
+    sim.hold(20)
+    assert [(t.arm, t.direction) for t in sim.triggers] == [("left", "right")]
+
+
+def test_both_arms_crossing_together_is_one_dab():
+    sim = cross_sim(right_x=820.0, left_x=460.0)
+    for _ in range(6):
+        sim.step(right=(per_frame(-8.0), 0), left=(per_frame(8.0), 0))
+    sim.hold(20)
+    assert sim.det.dabs == 1 and sim.det.halves == 0
+    assert len(sim.logs) == 1 and sim.logs[0].startswith("DAB!")
+
+
+def test_fast_swipe_out_to_own_side_does_not_fire():
+    sim = cross_sim(right_x=700.0)
+    swipe(sim, "right", 8.0, 6)
+    sim.hold(20)
+    assert sim.triggers == []
+
+
+def test_inward_swipe_that_stops_before_hands_meet_does_not_fire():
+    sim = cross_sim(right_x=950.0)
+    swipe(sim, "right", -8.0, 4)  # ends near x=737, well short of the left hand at 560
+    sim.hold(20)
+    assert sim.triggers == []
+
+
+def test_uncrossing_does_not_fire():
+    sim = cross_sim(right_x=450.0)  # already crossed over
+    swipe(sim, "right", 8.0, 6)
+    sim.hold(20)
+    assert sim.triggers == []
+
+
+def test_slow_crossing_does_not_fire():
+    sim = cross_sim()
+    swipe(sim, "right", -2.0, 30)
+    sim.hold(20)
+    assert sim.triggers == []
+
+
+def test_one_arm_swinging_across_the_waist_does_not_fire():
+    sim = cross_sim(y=450.0)  # wrists well below the shoulder line
+    swipe(sim, "right", -8.0, 6)
+    sim.hold(20)
+    assert sim.triggers == []
+
+
+def test_crossing_needs_the_other_hand_visible():
+    sim = cross_sim()
+    for _ in range(6):
+        sim.step(right=(per_frame(-8.0), 0), vis={"left": 0.1})
+    sim.hold(20)
+    assert sim.triggers == []
