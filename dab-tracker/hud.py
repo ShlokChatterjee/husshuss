@@ -185,7 +185,7 @@ def draw_debug(frame, pose_points, trails):
             cv2.polylines(frame, [pts], False, color, 2, cv2.LINE_AA)
 
 
-def draw_cross_debug(frame, detector, paused: bool):
+def draw_cross_debug(frame, detector, paused: bool, turned: bool = False):
     """Live crossing-hands readout (D key): which check passes and which doesn't."""
     cfg = detector.cfg
     if not cfg.REQUIRE_CROSS:
@@ -193,6 +193,8 @@ def draw_cross_debug(frame, detector, paused: bool):
     s = ui_scale(frame)
     if paused:
         lines = [("SHOULDERS NOT VISIBLE - DETECTION PAUSED", False)]
+    elif turned:
+        lines = [("TURNED AWAY - DETECTION PAUSED", False)]
     elif detector.cross_debug is None:
         lines = [("A WRIST IS NOT VISIBLE", False)]
     else:
