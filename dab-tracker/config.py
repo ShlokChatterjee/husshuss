@@ -13,7 +13,8 @@ CAMERA_INDEX = 0
 FRAME_WIDTH, FRAME_HEIGHT = 1280, 720
 INFERENCE_WIDTH = 640
 MIRROR = True
-SWAP_SIDES = False  # set True if Left/Right tags or swipe directions come out reversed
+SWAP_HAND_LABELS = True  # hand-box Left/Right tags came out reversed on Windows webcam; flip if they look wrong
+SWAP_WRISTS = False  # set True if pops appear near the wrong hand
 CAMERA_READ_FAILURES = 3  # consecutive failed reads before giving up
 
 # Models (downloaded to MODEL_DIR on first run)

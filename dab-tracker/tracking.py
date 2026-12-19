@@ -168,7 +168,7 @@ class Tracker:
         hands = []
         for i, lms in enumerate(hand_res.hand_landmarks):
             label = hand_res.handedness[i][0].category_name  # matches the user's hand after flip
-            if config.SWAP_SIDES:
+            if config.SWAP_HAND_LABELS:
                 label = "Left" if label == "Right" else "Right"
             hands.append((label, hand_box([(p.x * w, p.y * h) for p in lms], w, h)))
 
@@ -179,7 +179,7 @@ class Tracker:
             a, b = config.SHOULDER_INDICES
             shoulders = (points[a], points[b])
             index = dict(config.WRIST_INDEX)
-            if config.SWAP_SIDES:
+            if config.SWAP_WRISTS:
                 index = {"right": index["left"], "left": index["right"]}
             wrists = {arm: points[i] for arm, i in index.items()}
         return TrackResult(hands, shoulders, wrists, points)
