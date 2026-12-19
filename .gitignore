@@ -8,3 +8,5 @@ dab-tracker/assets/sounds/*
 !dab-tracker/assets/sounds/.gitkeep
 dab-tracker/audio/
 dab-tracker/*.mp4
+dab-tracker/web/sounds/*
+!dab-tracker/web/sounds/.gitkeep
