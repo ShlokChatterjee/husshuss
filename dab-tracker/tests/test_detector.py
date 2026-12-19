@@ -326,8 +326,10 @@ def test_slow_crossing_does_not_fire():
     assert sim.triggers == []
 
 
-def test_one_arm_swinging_across_the_waist_does_not_fire():
-    sim = cross_sim(y=450.0)  # wrists well below the shoulder line
+def test_crossing_low_below_the_waist_does_not_fire():
+    sim = cross_sim(
+        y=520.0
+    )  # 1.1 shoulder-widths below the shoulders  # wrists well below the shoulder line
     swipe(sim, "right", -8.0, 6)
     sim.hold(20)
     assert sim.triggers == []
@@ -337,5 +339,49 @@ def test_crossing_needs_the_other_hand_visible():
     sim = cross_sim()
     for _ in range(6):
         sim.step(right=(per_frame(-8.0), 0), vis={"left": 0.1})
-    sim.hold(20)
+    sim.hold(20, vis={"left": 0.1})
     assert sim.triggers == []
+
+
+def test_cross_reached_while_slowing_down_still_fires():
+    sim = cross_sim(right_x=850.0)
+    for speed in (-8.0, -8.0, -8.0, -8.0, -2.0, -2.0, -2.0, -2.0):
+        sim.step(right=(per_frame(speed), 0))
+    sim.hold(20)
+    assert sim.pos["right"][0] - sim.pos["left"][0] <= 0.25 * S
+    assert len(sim.triggers) == 1
+
+
+def test_moderate_cross_speed_fires_in_crossing_mode():
+    sim = cross_sim()
+    swipe(sim, "right", -4.0, 12)  # under the generic 5.0 threshold, over the 3.5 crossing one
+    sim.hold(20)
+    assert len(sim.triggers) == 1
+
+
+def test_low_confidence_wrists_still_count_when_crossed():
+    sim = cross_sim()
+    for _ in range(6):
+        sim.step(right=(per_frame(-8.0), 0), vis={"right": 0.3, "left": 0.3})
+    sim.hold(20)
+    assert len(sim.triggers) == 1
+
+
+def test_recross_inside_cooldown_counts_once():
+    sim = cross_sim()
+    swipe(sim, "right", -8.0, 6)
+    swipe(sim, "right", 16.0, 2)  # pull apart
+    swipe(sim, "right", -16.0, 2)  # cross again within 0.35 s
+    assert len(sim.triggers) == 1
+    sim.hold(20)
+    swipe(sim, "right", 16.0, 3)
+    sim.hold(5)
+    swipe(sim, "right", -16.0, 3)
+    assert len(sim.triggers) == 2
+
+
+def test_dab_spawns_a_trigger_per_arm_with_the_second_merged():
+    sim = cross_sim(right_x=820.0, left_x=460.0)
+    for _ in range(6):
+        sim.step(right=(per_frame(-8.0), 0), left=(per_frame(8.0), 0))
+    assert [t.merged for t in sim.triggers] == [False, True]

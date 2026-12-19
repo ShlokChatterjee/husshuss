@@ -16,7 +16,7 @@ import tracking  # sets the MediaPipe log level before mediapipe is imported
 from audio import AudioBank
 from detector import Detector
 from effects import PopManager, ensure_font
-from hud import bgr, draw_debug, draw_hand_box, draw_hud
+from hud import bgr, draw_cross_debug, draw_debug, draw_hand_box, draw_hud
 
 
 def parse_args(argv=None):
@@ -28,6 +28,8 @@ def parse_args(argv=None):
         default=None,
         help="quit automatically after this many seconds (for smoke tests)",
     )
+    p.add_argument("--record", metavar="FILE.mp4", help="save the raw camera feed to a video file")
+    p.add_argument("--video", metavar="FILE", help="run on a recorded video instead of the camera")
     return p.parse_args(argv)
 
 
@@ -37,7 +39,15 @@ def main(argv=None) -> int:
     audio.load()
     models = tracking.ensure_models()
     font = ensure_font()
-    cap = tracking.open_camera(args.camera)
+    if args.video:
+        cap = cv2.VideoCapture(args.video)
+        if not cap.isOpened():
+            print(f"Could not open video {args.video}.", file=sys.stderr)
+            return 1
+        video_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    else:
+        cap = tracking.open_camera(args.camera)
+    writer, frame_index = None, 0
     tracker = tracking.Tracker(models)
     detector = Detector()
     pops = None
@@ -51,20 +61,34 @@ def main(argv=None) -> int:
     try:
         while True:
             ok, frame = cap.read()
+            if not ok and args.video:
+                break
             if not ok:
                 failures += 1
                 if failures >= config.CAMERA_READ_FAILURES:
                     tracking.camera_fail(args.camera)
                 continue
             failures = 0
+            if args.record:
+                if writer is None:
+                    h0, w0 = frame.shape[:2]
+                    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+                    writer = cv2.VideoWriter(args.record, fourcc, config.RECORD_FPS, (w0, h0))
+                writer.write(frame)
             if config.MIRROR:
                 frame = cv2.flip(frame, 1)
             fh, fw = frame.shape[:2]
             if pops is None:
                 pops = PopManager(fw, font)
 
-            now = time.monotonic()
-            res = tracker.process(frame, time.monotonic_ns() // 1_000_000)
+            if args.video:  # use the video's own clock so speeds match real time
+                now = frame_index / video_fps
+                t_ms = int(now * 1000)
+            else:
+                now = time.monotonic()
+                t_ms = time.monotonic_ns() // 1_000_000
+            frame_index += 1
+            res = tracker.process(frame, t_ms)
             result = detector.update(now, res.shoulders, res.wrists)
             for trig in result.triggers:
                 audio.play(dab=trig.merged)
@@ -78,6 +102,7 @@ def main(argv=None) -> int:
             if debug:
                 trails = [(trail_colors[a], detector.wrist_trail(a)) for a in ("left", "right")]
                 draw_debug(frame, res.pose_points, trails)
+                draw_cross_debug(frame, detector, result.paused)
             dt = now - last
             last = now
             if dt > 0:
@@ -128,6 +153,9 @@ def main(argv=None) -> int:
         for line in detector.flush(time.monotonic()):
             print(line)
         cap.release()
+        if writer is not None:
+            writer.release()
+            print(f"Saved recording to {args.record}")
         tracker.close()
         audio.close()
         cv2.destroyAllWindows()

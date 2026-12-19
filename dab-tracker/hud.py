@@ -183,3 +183,33 @@ def draw_debug(frame, pose_points, trails):
         pts = np.array([(int(x), int(y)) for x, y in trail], np.int32)
         if len(pts) > 1:
             cv2.polylines(frame, [pts], False, color, 2, cv2.LINE_AA)
+
+
+def draw_cross_debug(frame, detector, paused: bool):
+    """Live crossing-hands readout (D key): which check passes and which doesn't."""
+    cfg = detector.cfg
+    if not cfg.REQUIRE_CROSS:
+        return
+    s = ui_scale(frame)
+    if paused:
+        lines = [("SHOULDERS NOT VISIBLE - DETECTION PAUSED", False)]
+    elif detector.cross_debug is None:
+        lines = [("A WRIST IS NOT VISIBLE", False)]
+    else:
+        gap, drop, vr, vl = detector.cross_debug
+        lines = [
+            (f"HANDS GAP {gap:+.2f} (NEED <= {cfg.CROSS_MAX_GAP:.2f})", gap <= cfg.CROSS_MAX_GAP),
+            (
+                f"WRIST DROP {drop:+.2f} (NEED <= {cfg.CROSS_MAX_DROP:.2f})",
+                drop <= cfg.CROSS_MAX_DROP,
+            ),
+            (
+                f"INWARD SPEED R {vr:.1f} L {vl:.1f} (NEED >= {detector.threshold:.1f})",
+                max(vr, vl) >= detector.threshold,
+            ),
+        ]
+    m = round(config.CHIP_MARGIN_PX * s)
+    y = round(110 * s)
+    for text, ok in lines:
+        _, h = draw_chip(frame, m, y, text, TEAL if ok else AMBER, s)
+        y += h + round(config.CHIP_GAP_PX * s)
