@@ -108,7 +108,8 @@ POP_PUSH_MIN_PX, POP_PUSH_MAX_PX = 60, 140
 POP_JITTER_PX = 40
 
 # Audio
-SOUND_DIR = ROOT / "assets" / "sounds"
+SOUND_FILE = ROOT / "audio" / "huss.mp3"  # used when present; split on silence into clips
+SOUND_DIR = ROOT / "assets" / "sounds"  # fallback when SOUND_FILE is missing
 SOUND_EXTENSIONS = (".wav", ".ogg", ".mp3")
 HALF_VOLUME, DAB_VOLUME = 0.8, 1.0
 AUDIO_CHANNELS = 8
