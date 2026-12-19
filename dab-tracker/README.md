@@ -37,6 +37,12 @@ inward just before. One fast arm is a **half dab**; both arms fast is a full **D
 louder). Swinging out, uncrossing, slow crossing and crossing down at your waist don't count. Set
 `REQUIRE_CROSS = False` in `config.py` to count any fast sideways swipe instead.
 
+Tuned for the Huss Huss dance: crossing your arms on each "huss" counts once, however long you
+hold it (pull your hands apart before the next one). The other parts of the routine don't count:
+open-and-drop arm swings, the tuck bounce, high hand / low hand swaps, and turning your back to
+the camera (detection pauses while you're turned, so coming back round with your hands together
+doesn't fire either). Fast prayer hands at the face do count, since the hands meet.
+
 | Key | Action |
 | --- | --- |
 | Q / Esc | Quit (prints a session summary) |
